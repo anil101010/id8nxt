@@ -30,11 +30,15 @@ function graph(values,k,large=false){
   }).join('')+svg
 }
 async function start(){
+  if(location.protocol==='file:'){
+    $('#period').textContent='Run node server.mjs and open http://127.0.0.1:3000 to load the API.'
+    return
+  }
   const response=await fetch('/api/usage')
-  const {rows,demo,report}=await response.json()
+  const {rows,report}=await response.json()
   const names=[...new Set(rows.map(r=>r.service))].sort()
   const last=rows.at(-1).date
-  $('#source').textContent=demo?'Demo data':'Usage data'
+  $('#source').textContent='Usage data'
   names.forEach(n=>$('#service').add(new Option(title(n),n)))
   $('#trend').hidden=$('#details').hidden=false
   function render(){
@@ -50,16 +54,24 @@ async function start(){
     const total=totals(subset)
     const display=(n,k)=>n==null?'—':k===2?pct(n):fmt(n)
     $('#period').textContent=(days.length>1?date(days[0])+' – ':'')+date(last)+', '+last.slice(0,4)+'  ·  '+active.length+' service'+(active.length===1?'':'s')
+    const missing=active.flatMap(n=>days.filter(d=>!subset.some(r=>r.service===n&&r.date===d)).map(d=>n+' on '+date(d)))
+    $('#coverage').textContent=missing.length?'Incomplete totals. Missing '+missing.slice(0,3).join(', ')+(missing.length>3?' and '+(missing.length-3)+' more.':'.'):''
     $('#cards').innerHTML=labels.map((label,k)=>'<article><div>'+label+'<strong>'+(subset.length?display(total[k],k):'—')+'</strong></div>'+graph(daily.map(a=>a[k]),k)+'</article>').join('')
     const list=active.map(name=>{
       const records=subset.filter(r=>r.service===name)
       const rates=series(records).map(a=>a[2])
-      const delta=rates.slice(-2).length===2&&rates.slice(-2).every(v=>v!=null)?rates.at(-1)-rates.at(-2):0
-      return {name,rates,delta,stats:records.length?totals(records):[null,null,null]}
+      function weeklyRate(dates){
+        const group = records.filter(r=>dates.includes(r.date))
+        return group.length===7 ? totals(group)[2] : null
+      }
+      const previous = weeklyRate(days.slice(-14,-7))
+      const recent = weeklyRate(days.slice(-7))
+      const delta = previous==null || recent==null ? 0 : recent-previous
+      return {name,rates,delta,previous,recent,stats:records.length?totals(records):[null,null,null]}
     })
     const worst=list.sort((a,b)=>b.delta-a.delta)[0]
     $('aside').hidden=worst.delta<.1
-    $('aside').textContent='⚠  '+title(worst.name)+' error rate rose from '+pct(worst.rates.at(-2))+' to '+pct(worst.rates.at(-1))+' on '+date(last)+'.'
+    $('aside').textContent=title(worst.name)+' error rate rose from '+pct(worst.previous)+' to '+pct(worst.recent)+' (last 7 days vs. previous 7).'
     document.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',k===metric))
     const plot=$('#plot')
     plot.innerHTML=graph(daily.map(a=>a[metric]),metric,true)
@@ -85,7 +97,7 @@ async function start(){
       tr.insertCell().innerHTML=graph(rates,2)
     }
     if(!body.rows.length)body.innerHTML='<tr><td colspan="5">No matching services</td></tr>'
-    $('footer').textContent=subset.length+' of '+days.length*active.length+' service days reported · Missing days excluded · File cleanup — '+report.duplicates+' duplicate(s), '+report.invalid+' invalid row(s) removed'
+    $('footer').textContent=subset.length+' of '+days.length*active.length+' service days reported · Missing days excluded · File cleanup — '+report.duplicates+' duplicate(s), '+report.conflicts+' conflict(s), '+report.invalid+' invalid row(s)'
   }
   document.querySelectorAll('select,input').forEach(el=>el.oninput=render)
   document.querySelectorAll('button').forEach((b,k)=>b.onclick=()=>{metric=k;render()})

@@ -4,7 +4,8 @@ import {pathToFileURL} from 'node:url'
 
 export function clean(input) {
   const seen = new Map()
-  const report = {invalid:0, duplicates:0}
+  const canonical = new Set()
+  const report = {invalid:0, duplicates:0, conflicts:0}
   for (const row of input) {
     const {date,requests,errors} = row ?? {}
     const service = typeof row?.service === 'string' && row.service.trim().toLowerCase()
@@ -15,29 +16,28 @@ export function clean(input) {
       continue
     }
     const key = date+service
-    if (seen.has(key)) report.duplicates++
+    const existing = seen.get(key)
+    const isCanonical = row.service.trim() === service
+    if (existing) {
+      if (existing.requests === requests && existing.errors === errors) {
+        report.duplicates++
+      } else {
+        report.conflicts++
+      }
+      // Prefer the lowercase identifier used throughout the file, regardless of order.
+      if (canonical.has(key) || !isCanonical) continue
+    }
+    if (isCanonical) canonical.add(key)
     seen.set(key,{service,date,requests,errors})
   }
   return {rows:[...seen.values()].sort((a,b)=>a.date.localeCompare(b.date)),report}
 }
 
-function demo() {
-  const names=['Gateway','Payments','Search','Identity','Storage','Messaging','Analytics','Billing']
-  const volume=[71,49,57,43,38,26,31,17]
-  const pattern=[83,90,87,99,96,72,68,92,101,96,106,103,82,79,102,109,97,112,107,91,83,108,115,111,119,126,98,94,118,132]
-  const rows=pattern.flatMap((v,i)=>names.map((name,j)=>{
-    const requests=Math.round(volume[j]*v*(100+9*Math.sin(i*2+j*4)))
-    const rate=[.21,.53,.37,.18,.23,.42,.31,.16][j]+.07*Math.sin(i+j)+(j===1?Math.max(0,i-21)*.42:0)
-    return {date:'2026-11-'+String(i+1).padStart(2,'0'),service:i===2?' '+name.toUpperCase():name,requests,errors:Math.round(requests*rate/100)}
-  }))
-  return [...rows,rows[2],{...rows[3],errors:-1}]
-}
-
 if (import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const file=process.env.USAGE_FILE
-  const data=clean(file?JSON.parse(readFileSync(file,'utf8')):demo())
+  const file=process.env.USAGE_FILE || new URL('./service-usage.json',import.meta.url)
+  const data=clean(JSON.parse(readFileSync(file,'utf8')))
   if(!data.rows.length) throw Error('No valid usage records')
-  const routes=new Map([['/api/usage',['application/json',JSON.stringify({...data,demo:!file})]]])
+  const routes=new Map([['/api/usage',['application/json',JSON.stringify(data)]]])
   for(const [name,type] of [['index.html','text/html'],['app.js','text/javascript'],['style.css','text/css']]){
     routes.set(name==='index.html'?'/':'/'+name,[type,readFileSync(new URL('./public/'+name,import.meta.url))])
   }

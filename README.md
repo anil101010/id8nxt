@@ -1,17 +1,27 @@
-# Relay
+# Relay | Service overview
 
-Run `node server.mjs` with Node 22 and open http://127.0.0.1:3000. No packages required. Run tests with `node --test`.
+Run `node server.mjs` with Node.js 22 and open http://127.0.0.1:3000.
+No install or network access is needed. Run `node --test` for the tests.
 
-The default data is synthetic. For local data, set USAGE_FILE to the path of a JSON array outside this repository before starting. Each entry represents a complete service day, for example
+## Morning review
 
-```json
-[{"service":"Search","date":"2026-11-30","requests":100,"errors":2}]
-```
+Start with Search. Its error rate rose from 0.84% on October 17–23 to 2.70% on October 24–30. Select Search and the Error rate tab to see when it started climbing. The warning shows the largest increase of at least 0.1 percentage points across two complete seven-day windows. Shorter selections hide it.
 
-GET /api/usage returns cleaned rows, cleanup counts and a demo indicator. The server reads the file once on startup. Use only data suitable for local browser access.
+Requests show traffic volume, failed requests show impact, and error rate (total errors divided by total requests) accounts for traffic differences. Zero traffic has no rate. The service and date filters update the whole page. Search narrows the table only. Dates end at the latest observation. Sparklines use independent scales.
 
-- Trim and lowercase names. Keep the last valid snapshot per day and service. This assumes duplicates are revisions, not separate batches.
-- Skip blank names, invalid calendar dates, noninteger or negative counts and errors above requests. The footer reports file-wide cleanup and selected coverage.
-- Date presets end at the newest valid UTC date. Missing observations are excluded, so incomplete days may understate volume. A zero denominator displays a dash.
-- Error rate divides total failures by total requests. The warning highlights the largest increase of at least 0.1 percentage points between the final two selected calendar days with traffic on both. This is a heuristic, especially on low volume.
-- Service and time filters apply across the dashboard. Search narrows the table only. Sparklines have independent scales.
+## Data decisions
+
+[Assignment dataset](https://hiring.id8devhub.com/datasets/service-usage.json) is included unchanged. The server reads it once, validates daily counts and returns the fields used by the page at `GET /api/usage`. The browser computes summaries from the filtered rows.
+
+- October 12 has an exact payments-api duplicate. Count it once.
+- October 19 has conflicting payments-api and Payments-API counts. Prefer the lowercase spelling used throughout the file. For equal priority, keep the first valid row. The other row resembles the missing web-gateway entry, but its identity is uncertain. Exclude it and show the gap instead of treating it as zero. Totals are partial.
+- Two missing latency values and a negative Search cost on October 9 do not invalidate request counts. Cost and latency are outside the dashboard metrics.
+- Reject invalid dates, blank services, negative or noninteger counts and more errors than requests. Assume one region per service as observed in this file.
+
+## Verification
+
+I cross-checked the cleaned totals independently in Python. Expect 239 of 240 service days, 44,229,319 requests, 167,518 errors and a 0.38% error rate. The tests cover validation, duplicate handling and these counts.
+
+## What I would change
+
+I would add a review view for conflicting records with both source rows side by side. An operator could then check October 19 against the upstream logs before assigning the missing traffic.
