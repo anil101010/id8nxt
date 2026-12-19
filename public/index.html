@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay • Service overview</title>
+<link rel="stylesheet" href="/style.css">
+<header><nav><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#5260ff"/><path d="M5 18h6l4-10 5 18 4-11h5" fill="none" stroke="white" stroke-width="2.6" stroke-linejoin="round"/></svg>Relay <span>Operations</span><small id="source"></small></nav></header>
+<main>
+<div class="row"><div><h1>Service overview</h1><div id="period">Loading usage…</div></div>
+<div class="filters">
+<select id="service" aria-label="Service"><option value="">All services</option></select>
+<select id="range" aria-label="Date range"><option value="30">Last 30 days</option><option value="14">Last 14 days</option><option value="7">Last 7 days</option><option value="1">Latest day</option></select>
+</div></div>
+<div id="cards"></div>
+<aside hidden></aside>
+<section id="trend" hidden>
+<div class="row"><h2>Daily usage</h2><div id="tabs"><button>Requests</button><button>Errors</button><button>Error rate</button></div></div>
+<div id="plot"></div>
+</section>
+<section id="details" hidden>
+<div class="row"><h2>Service breakdown</h2><input type="search" placeholder="Search services" aria-label="Search services"></div>
+<div class="scroll"><table><thead><tr><th>Service</th><th>Requests</th><th>Errors</th><th>Error rate ↓</th><th>Daily error rate</th></tr></thead><tbody></tbody></table></div>
+</section>
+<footer></footer>
+</main><script type="module" src="/app.js"></script>
+</html>
